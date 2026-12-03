@@ -602,9 +602,15 @@ document.addEventListener('DOMContentLoaded', () => {
         .map(a => (a?.name || '').toLowerCase().replace(/\s+/g, ''))
         .filter(Boolean);
       const allP = [...(g.team100 || []), ...(g.team200 || []), g.targetParticipant].filter(Boolean);
-      g._allAugNames = allP.flatMap(p =>
+      const augNamesOf = list => list.flatMap(p =>
         (p.augments || []).map(a => (a?.name || '').toLowerCase().replace(/\s+/g, ''))
       ).filter(Boolean);
+      g._allAugNames = augNamesOf(allP);
+      // 증강체 검색 범위: 아군(나 제외 같은 팀) / 적군
+      const myTeam = g.targetParticipant?.teamId;
+      const others = (g.participants || []).filter(p => !p.isTarget);
+      g._allyAugNames = augNamesOf(others.filter(p => p.teamId === myTeam));
+      g._enemyAugNames = augNamesOf(others.filter(p => p.teamId !== myTeam));
       // 플레이어 검색용 "이름#태그" (검색 대상 본인 제외)
       g._playerKeys = allP.filter(p => !p.isTarget).map(playerSearchKey).filter(Boolean);
       gameByIdMap.set(String(g.gameId), g);
@@ -986,6 +992,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // 7-1. 챔피언 + 증강체 초고속 통합 경기 필터링 (DOM 재생성 0회, 0.1ms 내외)
   // 통계 창에서 증강을 눌러 들어온 경우엔 '내가 고른 증강' 기준으로만 검색
   let augSearchMineOnly = false;
+  const augSearchScope = document.getElementById('augSearchScope');
+  let lastAppliedAugScope = 'all';
+  // 증강체 검색 대상: 범위 선택(전체/내 증강/아군/적군). '전체'일 때는 기존처럼 챔피언 검색 중이면 내 증강만
+  function augNamesForScope(item, champFiltering) {
+    const scope = augSearchScope?.value || 'all';
+    if (scope === 'mine') return item._targetAugNames || [];
+    if (scope === 'ally') return item._allyAugNames || [];
+    if (scope === 'enemy') return item._enemyAugNames || [];
+    return (champFiltering || augSearchMineOnly) ? (item._targetAugNames || []) : (item._allAugNames || []);
+  }
 
   function applyMatchFilters(force = false) {
     const rawChampVal = (matchChampionSearchInput?.value || '').trim();
@@ -1009,12 +1025,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const effectivePlayerKey = getCompletedAugQuery(rawPlayerVal).toLowerCase().replace(/\s+/g, '');
 
     // 완성된 글자 기준 검색어가 이전과 동일하면 불필요한 재계산/DOM 조작 즉시 건너뜀
-    if (force !== true && effectiveChampVal === lastAppliedChampKey && effectiveAugKeyword === lastAppliedAugKey && effectivePlayerKey === lastAppliedPlayerKey) {
+    const augScope = augSearchScope?.value || 'all';
+    if (force !== true && effectiveChampVal === lastAppliedChampKey && effectiveAugKeyword === lastAppliedAugKey && effectivePlayerKey === lastAppliedPlayerKey && augScope === lastAppliedAugScope) {
       return;
     }
     lastAppliedChampKey = effectiveChampVal;
     lastAppliedAugKey = effectiveAugKeyword;
     lastAppliedPlayerKey = effectivePlayerKey;
+    lastAppliedAugScope = augScope;
 
     const actualGames = currentGames.filter(g => !g.isGap);
 
@@ -1062,7 +1080,7 @@ document.addEventListener('DOMContentLoaded', () => {
         match = false;
       }
       if (match && effectiveAugKeyword) {
-        const augList = (effectiveChampVal || augSearchMineOnly) ? (item._targetAugNames || []) : (item._allAugNames || []);
+        const augList = augNamesForScope(item, Boolean(effectiveChampVal));
         match = augList.some(aName => aName.includes(effectiveAugKeyword));
       }
       if (match && effectivePlayerKey) {
@@ -1079,7 +1097,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (visibleCount === 0) {
         const emptyLabel = [
           effectiveChampVal && `'${escapeHtml(effectiveChampVal)}' 챔피언`,
-          effectiveAugKeyword && `'${escapeHtml(rawAugVal)}' 증강체`,
+          effectiveAugKeyword && `${({ mine: '내 ', ally: '아군 ', enemy: '적군 ' })[augScope] || ''}'${escapeHtml(rawAugVal)}' 증강체`,
           effectivePlayerKey && `'${escapeHtml(rawPlayerVal)}' 플레이어`
         ].filter(Boolean).join(' + ');
         filterEmptyEl.innerHTML = `
@@ -2091,6 +2109,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // 증강체 검색 범위 변경 (검색어가 있을 때만 다시 필터링)
+  if (augSearchScope) {
+    augSearchScope.addEventListener('change', () => {
+      augSearchMineOnly = false;
+      applyMatchFilters(true);
+    });
+  }
+
   // 증강체 경기 실시간 검색 리스너
   if (matchAugmentSearchInput) {
     matchAugmentSearchInput.addEventListener('input', () => {
@@ -2362,6 +2388,7 @@ document.addEventListener('DOMContentLoaded', () => {
     statsModal.classList.add('hidden');
     if (row.dataset.augName) {
       matchAugmentSearchInput.value = row.dataset.augName;
+      if (augSearchScope) augSearchScope.value = 'mine';
       augSearchMineOnly = true;
       applyMatchFilters(true);
       matchListContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -790,7 +790,7 @@ body {
   display: flex;
   align-items: center;
   flex: 1;
-  max-width: 320px;
+  max-width: 390px;
   background: rgba(17, 24, 39, 0.75);
   border: 1.5px solid rgba(168, 85, 247, 0.35);
   border-radius: 12px;
@@ -3124,3 +3124,23 @@ body.mode-custom .toolbar-aug-search { display: none; }
   pointer-events: none;
 }
 .aug-mini-slot.aug-unknown .aug-unknown-mark { font-size: 11px; }
+
+/* 증강체 검색 범위 선택 (전체 / 내 증강 / 아군 / 적군) */
+.aug-scope-select {
+  flex-shrink: 0;
+  margin: -2px 6px -2px -8px;
+  padding: 3px 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  background: rgba(168, 85, 247, 0.15);
+  color: #e9d5ff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.aug-scope-select:focus-visible { box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.6); }
+.aug-scope-select option { background: #111827; color: #f1f5f9; }
+
+/* 증강체 검색창은 범위 선택 칸이 있어 조금 더 넓게 */
+.toolbar-filters-group .toolbar-aug-search { flex: 1.5 1 0%; }
